@@ -9,11 +9,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const CACHE_DIR = path.join(os.tmpdir(), 'vienna-yt-cache');
-const COOKIES_PATH = path.join(os.tmpdir(), 'vienna-yt-cookies.txt');
+const COOKIES_WORK_PATH = path.join(os.tmpdir(), 'vienna-yt-cookies.txt');
+const RENDER_SECRET_COOKIES = '/etc/secrets/cookies.txt';
 
 const inFlightDownloads = new Map();
+const lastErrors = new Map();
 let cachedRunner = null;
+let cachedRunnerVersion = null;
+let cachedHasFfmpeg = null;
 let runnerProbeInFlight = null;
+let cookiesInitialized = false;
+let activeCookieSource = 'none';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -45,19 +51,46 @@ function ensureCacheDir() {
 }
 
 /**
- * Optional YouTube cookies support for cloud datacenter IPs (set YT_COOKIES_B64 or YT_COOKIES env var on Render).
+ * Load YouTube cookies for cloud datacenter IPs (e.g. Render) from any of:
+ *   1. Render Secret File: /etc/secrets/cookies.txt
+ *   2. Custom path env:    YT_COOKIES_PATH
+ *   3. Base64 env var:     YT_COOKIES_B64
+ *   4. Raw text env var:   YT_COOKIES
+ * Always copies into a writable /tmp path because yt-dlp updates the cookie jar on exit.
  */
 function getCookieArgs() {
   try {
-    const b64 = process.env.YT_COOKIES_B64;
-    const raw = process.env.YT_COOKIES;
-    if (!b64 && !raw) return [];
-    if (!fs.existsSync(COOKIES_PATH)) {
-      const content = b64 ? Buffer.from(b64, 'base64').toString('utf-8') : raw;
-      fs.writeFileSync(COOKIES_PATH, content, 'utf-8');
+    if (!cookiesInitialized) {
+      cookiesInitialized = true;
+      const customPath = (process.env.YT_COOKIES_PATH || '').trim();
+      const b64 = (process.env.YT_COOKIES_B64 || '').replace(/\s+/g, '');
+      const raw = process.env.YT_COOKIES || '';
+
+      if (fs.existsSync(RENDER_SECRET_COOKIES)) {
+        fs.copyFileSync(RENDER_SECRET_COOKIES, COOKIES_WORK_PATH);
+        activeCookieSource = RENDER_SECRET_COOKIES;
+      } else if (customPath && fs.existsSync(customPath)) {
+        fs.copyFileSync(customPath, COOKIES_WORK_PATH);
+        activeCookieSource = customPath;
+      } else if (b64) {
+        const content = Buffer.from(b64, 'base64').toString('utf-8');
+        if (content.trim()) {
+          fs.writeFileSync(COOKIES_WORK_PATH, content, 'utf-8');
+          activeCookieSource = 'YT_COOKIES_B64';
+        }
+      } else if (raw.trim()) {
+        fs.writeFileSync(COOKIES_WORK_PATH, raw, 'utf-8');
+        activeCookieSource = 'YT_COOKIES';
+      }
+      console.log(`[vienna-yt] cookies source: ${activeCookieSource}`);
     }
-    return ['--cookies', COOKIES_PATH];
-  } catch {
+
+    if (activeCookieSource !== 'none' && fs.existsSync(COOKIES_WORK_PATH)) {
+      return ['--cookies', COOKIES_WORK_PATH];
+    }
+    return [];
+  } catch (err) {
+    console.error('[vienna-yt] cookie init error:', err instanceof Error ? err.message : err);
     return [];
   }
 }
@@ -117,10 +150,14 @@ async function detectRunner() {
       const res = await runCommand(c.cmd, [...c.baseArgs, '--version'], 15000);
       if (res.code === 0 && res.stdout.trim()) {
         cachedRunner = c;
-        return c;
+        cachedRunnerVersion = res.stdout.trim();
+        console.log(`[vienna-yt] runner ready: ${c.cmd} ${c.baseArgs.join(' ')} (${cachedRunnerVersion})`);
+        break;
       }
     }
-    return null;
+    const ffRes = await runCommand('ffmpeg', ['-version'], 6000);
+    cachedHasFfmpeg = ffRes.code === 0;
+    return cachedRunner;
   })();
 
   try {
@@ -180,6 +217,18 @@ function parseCleanTrackMeta(rawTitle, uploader) {
   return { cleanTitle: cleaned || rawTitle, artist: artist || 'YouTube' };
 }
 
+function summarizeYtError(stderr) {
+  const lines = String(stderr || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const errLine = [...lines].reverse().find((l) => l.startsWith('ERROR:')) || lines[lines.length - 1] || '';
+  if (/sign in to confirm|not a bot|cookies/i.test(stderr)) {
+    return 'YouTube blocked this cloud server IP (bot check). Add cookies.txt in Render -> Environment -> Secret Files (or YT_COOKIES_B64).';
+  }
+  return errLine.replace(/^ERROR:\s*/, '') || 'Failed to download YouTube video.';
+}
+
 function sendJson(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -225,45 +274,100 @@ function streamFileWithRanges(req, res, filePath, contentType) {
   }
 }
 
-async function ensureVideoCached(runner, videoId) {
+function findCachedVideoFile(videoId) {
   ensureCacheDir();
-  const target = path.join(CACHE_DIR, `${videoId}.mp4`);
-  if (fs.existsSync(target) && fs.statSync(target).size > 10000) {
-    return target;
+  for (const ext of ['.mp4', '.webm']) {
+    const p = path.join(CACHE_DIR, `${videoId}${ext}`);
+    if (fs.existsSync(p) && fs.statSync(p).size > 10000) {
+      return { filePath: p, contentType: ext === '.webm' ? 'video/webm' : 'video/mp4' };
+    }
   }
+  return null;
+}
+
+async function ensureVideoCached(runner, videoId) {
+  const cached = findCachedVideoFile(videoId);
+  if (cached) return cached;
 
   const existing = inFlightDownloads.get(videoId);
   if (existing) return existing;
 
   const job = (async () => {
-    const tmpTarget = path.join(CACHE_DIR, `${videoId}.part.mp4`);
-    try {
-      if (fs.existsSync(tmpTarget)) fs.unlinkSync(tmpTarget);
-    } catch {
-      // ignore
-    }
-
+    const cookieArgs = getCookieArgs();
     const url = `https://www.youtube.com/watch?v=${videoId}`;
-    const args = [
-      ...runner.baseArgs,
-      '--js-runtimes',
-      'node',
-      ...getCookieArgs(),
-      '--no-playlist',
-      '--no-warnings',
-      '-f',
-      '18/best[ext=mp4][acodec!=none][vcodec!=none][height<=480]/best[acodec!=none][vcodec!=none]/best',
-      '-o',
-      tmpTarget,
-      url,
-    ];
+    const formatSel =
+      '18/best[ext=mp4][acodec!=none][vcodec!=none][height<=480]/bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[acodec!=none][vcodec!=none][height<=480]/best[acodec!=none][vcodec!=none]/best';
 
-    const res = await runCommand(runner.cmd, args, 120000);
-    if (res.code !== 0 || !fs.existsSync(tmpTarget)) {
-      throw new Error(res.stderr.trim() || 'Failed to download YouTube video');
+    // Try standard client first (with cookies if present), then fallback clients if cloud IP is challenged
+    const attempts = cookieArgs.length > 0
+      ? [
+          { label: 'cookies-default', extra: [] },
+          { label: 'cookies-tv-web', extra: ['--extractor-args', 'youtube:player_client=tv,web'] },
+        ]
+      : [
+          { label: 'default', extra: [] },
+          { label: 'tv-mweb', extra: ['--extractor-args', 'youtube:player_client=tv,mweb,web'] },
+          { label: 'android-ios', extra: ['--extractor-args', 'youtube:player_client=android_vr,ios,web_embedded'] },
+        ];
+
+    let lastStderr = '';
+
+    for (const attempt of attempts) {
+      const partPrefix = `${videoId}.part`;
+      // Clean any previous partial files for this video
+      for (const f of fs.readdirSync(CACHE_DIR)) {
+        if (f.startsWith(partPrefix)) {
+          try {
+            fs.unlinkSync(path.join(CACHE_DIR, f));
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      const outTemplate = path.join(CACHE_DIR, `${partPrefix}.%(ext)s`);
+      const args = [
+        ...runner.baseArgs,
+        '--js-runtimes',
+        'node',
+        '--force-ipv4',
+        ...cookieArgs,
+        ...attempt.extra,
+        '--no-playlist',
+        '--no-warnings',
+        '-f',
+        formatSel,
+        ...(cachedHasFfmpeg ? ['--merge-output-format', 'mp4'] : []),
+        '-o',
+        outTemplate,
+        url,
+      ];
+
+      const res = await runCommand(runner.cmd, args, 120000);
+      const produced = fs
+        .readdirSync(CACHE_DIR)
+        .filter((f) => f.startsWith(`${partPrefix}.`) && !f.endsWith('.part') && !f.endsWith('.ytdl'))
+        .map((f) => path.join(CACHE_DIR, f))
+        .find((p) => fs.existsSync(p) && fs.statSync(p).size > 10000);
+
+      if (res.code === 0 && produced) {
+        const ext = path.extname(produced).toLowerCase() === '.webm' ? '.webm' : '.mp4';
+        const finalPath = path.join(CACHE_DIR, `${videoId}${ext}`);
+        fs.renameSync(produced, finalPath);
+        lastErrors.delete(videoId);
+        return {
+          filePath: finalPath,
+          contentType: ext === '.webm' ? 'video/webm' : 'video/mp4',
+        };
+      }
+
+      lastStderr = res.stderr || res.stdout || 'Unknown yt-dlp failure';
+      console.error(`[vienna-yt] attempt(${attempt.label}) failed for ${videoId}:`, lastStderr.trim().slice(-400));
     }
-    fs.renameSync(tmpTarget, target);
-    return target;
+
+    const friendly = summarizeYtError(lastStderr);
+    lastErrors.set(videoId, friendly);
+    throw new Error(friendly);
   })();
 
   inFlightDownloads.set(videoId, job);
@@ -292,9 +396,24 @@ async function handleApi(req, res, parsed) {
 
   if (route === '/api/yt/health') {
     const runner = await detectRunner();
+    const hasCookies = getCookieArgs().length > 0;
     sendJson(res, 200, {
       available: Boolean(runner),
       runner: runner ? `${runner.cmd} ${runner.baseArgs.join(' ')}`.trim() : null,
+      version: cachedRunnerVersion,
+      ffmpeg: Boolean(cachedHasFfmpeg),
+      cookies: hasCookies,
+      cookieSource: activeCookieSource,
+    });
+    return true;
+  }
+
+  if (route === '/api/yt/last-error') {
+    const id = extractVideoId(parsed.searchParams.get('id') || '');
+    sendJson(res, 200, {
+      id,
+      error: id ? lastErrors.get(id) || null : null,
+      cookies: getCookieArgs().length > 0,
     });
     return true;
   }
@@ -389,6 +508,7 @@ async function handleApi(req, res, parsed) {
         ...runner.baseArgs,
         '--js-runtimes',
         'node',
+        '--force-ipv4',
         ...getCookieArgs(),
         '--dump-single-json',
         '--no-playlist',
@@ -399,9 +519,9 @@ async function handleApi(req, res, parsed) {
       25000
     );
     if (result.code !== 0) {
-      sendJson(res, 422, {
-        error: result.stderr.split('\n').pop() || 'Could not inspect YouTube video.',
-      });
+      const friendly = summarizeYtError(result.stderr);
+      console.error(`[vienna-yt] info failed for ${videoId}:`, result.stderr.trim().slice(-400));
+      sendJson(res, 422, { error: friendly });
       return true;
     }
     try {
@@ -427,12 +547,12 @@ async function handleApi(req, res, parsed) {
 
   if (route === '/api/yt/stream') {
     try {
-      const filePath = await ensureVideoCached(runner, videoId);
-      streamFileWithRanges(req, res, filePath, 'video/mp4');
+      const { filePath, contentType } = await ensureVideoCached(runner, videoId);
+      streamFileWithRanges(req, res, filePath, contentType);
     } catch (err) {
-      sendJson(res, 500, {
-        error: err instanceof Error ? err.message : 'Failed to prepare YouTube video stream.',
-      });
+      const message = err instanceof Error ? err.message : 'Failed to prepare YouTube video stream.';
+      console.error(`[vienna-yt] stream error for ${videoId}:`, message);
+      sendJson(res, 500, { error: message });
     }
     return true;
   }
@@ -452,6 +572,7 @@ async function handleApi(req, res, parsed) {
           ...runner.baseArgs,
           '--js-runtimes',
           'node',
+          '--force-ipv4',
           ...getCookieArgs(),
           '--no-playlist',
           '--no-warnings',
@@ -530,6 +651,7 @@ const server = http.createServer((req, res) => {
 });
 
 void detectRunner();
+getCookieArgs();
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Vienna production server listening on http://0.0.0.0:${PORT}`);
 });

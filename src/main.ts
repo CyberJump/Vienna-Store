@@ -137,6 +137,7 @@ class Vienna3DApp {
   private customTapes: TapeItem[] = [];
   private boxes: PlaylistBox[] = [];
   private activeTape: TapeItem | null = null;
+  private isEntryAutoTape = false;
   private playableMap = new Map<string, boolean>();
   private activeTapeMissingAudio = false;
   private isSeeking = false;
@@ -1457,9 +1458,36 @@ class Vienna3DApp {
     };
     this.audio.onMediaError = (msg) => {
       this.crtRenderer.setBuffering(false);
-      if (this.activeTape) {
-        this.updateNowPlaying(this.activeTape.title, msg);
-        this.crtRenderer.showOsd('STREAM ERROR');
+      const failedTape = this.activeTape;
+      if (!failedTape) return;
+
+      // If the auto-picked random shop-entry YouTube tape is blocked on a cloud IP,
+      // seamlessly fall back to the bundled local tape ("About You") so the shop opens with music!
+      if (this.isEntryAutoTape && failedTape.slug !== 'about-you') {
+        this.isEntryAutoTape = false;
+        const localFallback = this.shelfTapes.find((t) => t.slug === 'about-you');
+        if (localFallback) {
+          void this.selectAndLoadTape(localFallback, true, {
+            stayOnStation: true,
+            immediate: true,
+          });
+          return;
+        }
+      }
+
+      this.updateNowPlaying(failedTape.title, msg);
+      this.crtRenderer.showOsd('STREAM ERROR');
+
+      // Fetch the exact server-side yt-dlp error reason (e.g. cloud IP bot-check needing cookies.txt)
+      if (failedTape.mediaKind === 'youtube' && failedTape.youtubeId) {
+        void fetch(`/api/yt/last-error?id=${encodeURIComponent(failedTape.youtubeId)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data: { error?: string | null } | null) => {
+            if (data?.error && this.activeTape?.id === failedTape.id) {
+              this.updateNowPlaying(failedTape.title, data.error);
+            }
+          })
+          .catch(() => {});
       }
     };
 
@@ -1836,6 +1864,7 @@ class Vienna3DApp {
     );
     if (pool.length === 0) return;
     const pick = pool[Math.floor(Math.random() * pool.length)];
+    this.isEntryAutoTape = true;
     void this.selectAndLoadTape(pick, true, {
       stayOnStation: true,
       immediate: true,
@@ -1847,6 +1876,9 @@ class Vienna3DApp {
     autoPlay: boolean,
     options?: { stayOnStation?: boolean; immediate?: boolean }
   ): Promise<void> {
+    if (!options?.immediate) {
+      this.isEntryAutoTape = false;
+    }
     this.audio.unlock();
     this.activeTape = tape;
     this.activeTapeMissingAudio = false;
