@@ -20,13 +20,24 @@ $relayProc = Start-Process -FilePath "node" -ArgumentList "server/prodServer.mjs
 
 try {
   Start-Sleep -Seconds 1
-  if (Get-Command cloudflared -ErrorAction SilentlyContinue) {
+  $cfCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
+  $cfExe = if ($cfCmd) {
+    $cfCmd.Source
+  } elseif (Test-Path "C:\Program Files (x86)\cloudflared\cloudflared.exe") {
+    "C:\Program Files (x86)\cloudflared\cloudflared.exe"
+  } elseif (Test-Path "C:\Program Files\cloudflared\cloudflared.exe") {
+    "C:\Program Files\cloudflared\cloudflared.exe"
+  } else {
+    $null
+  }
+
+  if ($cfExe) {
     Write-Host ""
     Write-Host "Opening Cloudflare Tunnel -> http://localhost:$Port" -ForegroundColor Green
     Write-Host "Copy the https://*.trycloudflare.com URL below into Render -> Environment -> YT_UPSTREAM_URL" -ForegroundColor Yellow
     Write-Host "Press Ctrl+C to stop both the tunnel and the PC relay." -ForegroundColor DarkGray
     Write-Host ""
-    & cloudflared tunnel --url "http://localhost:$Port"
+    & $cfExe tunnel --url "http://localhost:$Port"
   } elseif (Get-Command ngrok -ErrorAction SilentlyContinue) {
     Write-Host ""
     Write-Host "Opening ngrok Tunnel -> http://localhost:$Port" -ForegroundColor Green

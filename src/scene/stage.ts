@@ -38,7 +38,7 @@ import {
   drawBoxNameTagCanvas,
 } from './textures';
 
-export type CameraStation = 'shelf' | 'counter' | 'workbench' | 'box';
+export type CameraStation = 'shelf' | 'counter' | 'workbench' | 'box' | 'theater';
 
 export interface StageCallbacks {
   onSelectTape: (tape: TapeItem) => void;
@@ -1962,6 +1962,15 @@ export class ViennaStage {
       const oz = this.workbenchOrigin.z;
       outTarget.set(ox + 0.18, 0.65, oz);
       outPos.set(ox + 0.25, 1.55, oz + 3.45 + portraitBoost * 0.6);
+    } else if (station === 'theater') {
+      // Theater Mode: fill the viewport cleanly with the bordered 3D CRT screen (no HUD, no clipping)
+      const halfFovRad = THREE.MathUtils.degToRad(this.camera.fov * 0.5);
+      const tanHalf = Math.tan(halfFovRad);
+      const distV = 1.44 / tanHalf;
+      const distH = 2.04 / (tanHalf * Math.max(0.45, aspect));
+      const dist = Math.max(distV, distH);
+      outTarget.set(0, 2.50, 1.325);
+      outPos.set(0, 2.50, 1.325 + dist);
     } else {
       // Counter listening view: wide bordered CRT TV + deck bay & 3D controls
       outTarget.set(0, 2.04, 0.65);
@@ -2345,7 +2354,7 @@ export class ViennaStage {
 
       // 1. 3D CRT screen click -> shockwave
       if (part === 'screen' && top.uv) {
-        if (this.station !== 'counter') {
+        if (this.station !== 'counter' && this.station !== 'theater') {
           this.setStation('counter');
           return;
         }
@@ -2398,7 +2407,7 @@ export class ViennaStage {
         return;
       }
 
-      if (part === 'body' && this.station !== 'counter') {
+      if (part === 'body' && this.station !== 'counter' && this.station !== 'theater') {
         this.setStation('counter');
       }
     });
@@ -2489,7 +2498,10 @@ export class ViennaStage {
           cursor = 'pointer';
         } else if (part === 'screen' && top.uv) {
           onScreen = true;
-          cursor = this.station === 'counter' ? 'crosshair' : 'pointer';
+          cursor =
+            this.station === 'counter' || this.station === 'theater'
+              ? 'crosshair'
+              : 'pointer';
           this.callbacks.onScreenPointer(top.uv.x, 1 - top.uv.y, true);
           if (
             this.draggingScreen &&
@@ -2659,7 +2671,12 @@ export class ViennaStage {
       this.camTarget.lerpVectors(this.camStartTarget, this.camGoalTarget, e);
     }
 
-    const parScale = this.calm ? 0 : this.station === 'shelf' ? 0.2 : 0.08;
+    const parScale =
+      this.calm || this.station === 'theater'
+        ? 0
+        : this.station === 'shelf'
+          ? 0.2
+          : 0.08;
     this.smoothParallax.x +=
       (this.pointerNdc.x * parScale - this.smoothParallax.x) * Math.min(1, dt * 4);
     this.smoothParallax.y +=

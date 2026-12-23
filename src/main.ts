@@ -132,6 +132,10 @@ class Vienna3DApp {
   private roomMoodAuto = true;
   private serverHourOffsetMs = 0;
   private weatherTimerId = 0;
+  private theaterMode = false;
+  private preTheaterStation: CameraStation = 'counter';
+  private theaterIdleTimer = 0;
+  private theaterPointerHandler: (() => void) | null = null;
 
   private shelfTapes: TapeItem[] = SHELF_TAPES.map((t) => ({ ...t }));
   private customTapes: TapeItem[] = [];
@@ -357,6 +361,16 @@ class Vienna3DApp {
       document.removeEventListener('click', this.docClickHandler, true);
       this.docClickHandler = null;
     }
+    if (this.theaterPointerHandler) {
+      window.removeEventListener('pointermove', this.theaterPointerHandler);
+      window.removeEventListener('touchstart', this.theaterPointerHandler);
+      this.theaterPointerHandler = null;
+    }
+    if (this.theaterIdleTimer) {
+      window.clearTimeout(this.theaterIdleTimer);
+      this.theaterIdleTimer = 0;
+    }
+    document.body.classList.remove('theater-mode');
   }
 
   /** Determine base day ('golden') vs night ('midnight') from server clock. */
@@ -797,6 +811,15 @@ class Vienna3DApp {
 
       <div class="tape-tooltip hidden" data-tooltip></div>
 
+      <button
+        type="button"
+        class="theater-exit-pill hidden"
+        data-theater-exit
+        title="Exit Theater Mode (Esc / T)"
+      >
+        × Exit Theater <kbd>ESC</kbd>
+      </button>
+
       <div class="hud-layer">
         <!-- Top HUD Bar -->
         <header class="hud-top">
@@ -837,6 +860,14 @@ class Vienna3DApp {
               title="Reduce motion, parallax and flicker (C)"
             >
               Calm
+            </button>
+            <button
+              type="button"
+              class="btn-toggle"
+              data-theater-btn
+              title="Theater mode — hide all UI & zoom to CRT (T)"
+            >
+              ⛶ Theater
             </button>
             <button type="button" class="btn-ghost btn-linux-trigger" data-fx-popover-btn>&gt;_ Screen FX</button>
             <button type="button" class="btn-primary" data-open-youtube>+ YouTube</button>
@@ -1120,6 +1151,20 @@ class Vienna3DApp {
     this.root.querySelector('[data-calm-btn]')?.addEventListener('click', () => {
       this.toggleCalm();
     });
+
+    this.root.querySelector('[data-theater-btn]')?.addEventListener('click', () => {
+      this.setTheaterMode(!this.theaterMode);
+    });
+
+    this.root.querySelector('[data-theater-exit]')?.addEventListener('click', () => {
+      this.setTheaterMode(false);
+    });
+
+    this.theaterPointerHandler = () => {
+      if (this.theaterMode) this.wakeTheaterExitPill();
+    };
+    window.addEventListener('pointermove', this.theaterPointerHandler, { passive: true });
+    window.addEventListener('touchstart', this.theaterPointerHandler, { passive: true });
 
     const fxBtn = this.root.querySelector('[data-fx-popover-btn]')!;
     const fxPop = this.root.querySelector('[data-fx-popover]')!;
@@ -1496,11 +1541,19 @@ class Vienna3DApp {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
       if (e.key === 'Escape') {
+        if (this.theaterMode) {
+          this.setTheaterMode(false);
+          return;
+        }
         const fxPop = this.root.querySelector('[data-fx-popover]');
         if (fxPop && !fxPop.classList.contains('hidden')) {
           fxPop.classList.add('hidden');
           this.audio.playUiClick('linux');
         }
+        return;
+      }
+      if (e.key === 't' || e.key === 'T') {
+        this.setTheaterMode(!this.theaterMode);
         return;
       }
       if (e.code === 'Space') {
@@ -1596,6 +1649,58 @@ class Vienna3DApp {
   private setLyricChip(text: string): void {
     const chip = this.root.querySelector('[data-lyric-chip]');
     if (chip) chip.textContent = text;
+  }
+
+  private wakeTheaterExitPill(): void {
+    const pill = this.root.querySelector<HTMLElement>('[data-theater-exit]');
+    if (!pill || !this.theaterMode) return;
+    pill.classList.add('awake');
+    if (this.theaterIdleTimer) window.clearTimeout(this.theaterIdleTimer);
+    this.theaterIdleTimer = window.setTimeout(() => {
+      pill.classList.remove('awake');
+    }, 2200);
+  }
+
+  private setTheaterMode(enabled: boolean): void {
+    if (this.theaterMode === enabled) return;
+    this.theaterMode = enabled;
+    const exitPill = this.root.querySelector<HTMLElement>('[data-theater-exit]');
+    const theaterBtn = this.root.querySelector<HTMLButtonElement>('[data-theater-btn]');
+
+    if (enabled) {
+      const cur = this.stage.getStation();
+      this.preTheaterStation =
+        cur === 'shelf' || cur === 'counter' ? cur : 'counter';
+
+      // Close any open menus, panels, or tooltips for pure distraction-free viewing
+      this.root.querySelector('[data-fx-popover]')?.classList.add('hidden');
+      this.root.querySelector('[data-tooltip]')?.classList.add('hidden');
+      this.cornerPanel.hide();
+      this.closeBoxInspector(false);
+
+      document.body.classList.add('theater-mode');
+      theaterBtn?.classList.add('active');
+      if (exitPill) {
+        exitPill.classList.remove('hidden');
+        this.wakeTheaterExitPill();
+      }
+      this.stage.setStation('theater');
+      this.crtDirty = true;
+      this.crtRenderer.showOsd('THEATER MODE · ESC TO EXIT');
+    } else {
+      document.body.classList.remove('theater-mode');
+      theaterBtn?.classList.remove('active');
+      if (this.theaterIdleTimer) {
+        window.clearTimeout(this.theaterIdleTimer);
+        this.theaterIdleTimer = 0;
+      }
+      if (exitPill) {
+        exitPill.classList.remove('awake');
+        exitPill.classList.add('hidden');
+      }
+      this.stage.setStation(this.preTheaterStation);
+      this.crtDirty = true;
+    }
   }
 
   private toggleCalm(): void {
@@ -2239,12 +2344,15 @@ class Vienna3DApp {
     }
 
     const station = this.stage.getStation();
-    const crtVisible = station === 'counter' || station === 'shelf';
+    const crtVisible =
+      station === 'counter' || station === 'shelf' || station === 'theater';
     // Avoid expensive 60Hz WebGL->Canvas2D->WebGL readback stalls when idle or off-screen!
     const crtIntervalMs = this.audio.isPlaying
-      ? station === 'counter'
-        ? 28 // ~35 fps smooth live visuals on Counter
-        : 65 // ~15 fps background CRT glow while browsing Shelf
+      ? station === 'theater'
+        ? 24 // ~42 fps crisp cinema visuals in Theater Mode
+        : station === 'counter'
+          ? 28 // ~35 fps smooth live visuals on Counter
+          : 65 // ~15 fps background CRT glow while browsing Shelf
       : 180; // gentle low-cost refresh when paused/OSD fading
 
     const shouldRenderCrt =

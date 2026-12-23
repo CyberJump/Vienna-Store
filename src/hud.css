@@ -138,6 +138,7 @@ body.calm-mode .film-grain {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  transition: opacity 0.28s ease, transform 0.28s ease;
 }
 
 /* Paper Shop Ticket Top Strips */
@@ -1693,4 +1694,86 @@ body.calm-mode .film-grain {
   .guide-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ── Theater Mode (Pure Distraction-Free CRT Cinema) ───── */
+.hud-bottom-wrap {
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+body.theater-mode .hud-top {
+  opacity: 0;
+  transform: translateY(-18px);
+  pointer-events: none;
+}
+
+body.theater-mode .hud-bottom-wrap {
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
+}
+
+body.theater-mode .hud-layer,
+body.theater-mode .hud-layer *,
+body.theater-mode .fx-popover,
+body.theater-mode .tape-tooltip {
+  pointer-events: none !important;
+}
+
+body.theater-mode .fx-popover,
+body.theater-mode .tape-tooltip {
+  opacity: 0;
+}
+
+body.theater-mode .film-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0) 58%,
+    rgba(6, 5, 4, 0.72) 100%
+  );
+}
+
+.theater-exit-pill {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 240, 210, 0.22);
+  background: rgba(16, 14, 12, 0.78);
+  color: #f3e8d2;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.theater-exit-pill.awake {
+  opacity: 0.92;
+  pointer-events: auto;
+}
+
+.theater-exit-pill:hover {
+  opacity: 1;
+  background: rgba(28, 24, 20, 0.94);
+  border-color: rgba(227, 168, 87, 0.65);
+}
+
+.theater-exit-pill kbd {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f6d59c;
 }
