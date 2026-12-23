@@ -158,6 +158,10 @@ class Vienna3DApp {
   private activeQueueIndex = -1;
   private shuffle = false;
   private repeat: RepeatMode = 'off';
+  private endlessLoop = false;
+  private loopRewindTimer = 0;
+  private loopRewindStartMs = 0;
+  private loopRewindDurMs = 1050;
 
   private isMobile = window.matchMedia('(max-width: 720px)').matches;
   // Keep album cover / poster effects minimal and subtle by default (user can boost anytime in Screen FX)
@@ -370,6 +374,7 @@ class Vienna3DApp {
       window.clearTimeout(this.theaterIdleTimer);
       this.theaterIdleTimer = 0;
     }
+    this.cancelEndlessRewind();
     document.body.classList.remove('theater-mode');
   }
 
@@ -1027,6 +1032,7 @@ class Vienna3DApp {
               <button type="button" class="dock-btn primary" data-btn="play" disabled title="Play / Pause (Space)">► PLAY</button>
               <button type="button" class="dock-btn" data-btn="fwd" disabled title="Forward 10s / Next">►►</button>
               <button type="button" class="dock-btn" data-btn="eject" disabled title="Eject tape (E)">⏏</button>
+              <button type="button" class="dock-btn" data-loop-btn title="Endless loop — auto-rewind with reeling sound &amp; replay (R)">↻ LOOP</button>
             </div>
 
             <div class="dock-seek">
@@ -1354,6 +1360,10 @@ class Vienna3DApp {
       });
     });
 
+    this.root.querySelector('[data-loop-btn]')?.addEventListener('click', () => {
+      this.toggleEndlessLoop();
+    });
+
     // Global subtle tactile click SFX for all paper & Linux menu buttons
     this.docClickHandler = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
@@ -1364,6 +1374,7 @@ class Vienna3DApp {
       // Dedicated foley buttons handle their own sound
       if (
         btn.hasAttribute('data-btn') ||
+        btn.hasAttribute('data-loop-btn') ||
         btn.hasAttribute('data-close-box') ||
         btn.hasAttribute('data-lyrics-toggle') ||
         btn.hasAttribute('data-calm-btn') ||
@@ -1486,9 +1497,8 @@ class Vienna3DApp {
       this.updatePlaybackUi(playing);
     };
     this.audio.onEnded = () => {
-      if (this.repeat === 'one' && this.activeTape) {
-        this.audio.seek(0);
-        void this.audio.play();
+      if ((this.endlessLoop || this.repeat === 'one') && this.activeTape) {
+        this.startEndlessRewindAndReplay(this.activeTape);
       } else if (this.activeQueueIds.length > 0) {
         this.playNextInQueue(false);
       }
@@ -1556,6 +1566,10 @@ class Vienna3DApp {
         this.setTheaterMode(!this.theaterMode);
         return;
       }
+      if (e.key === 'r' || e.key === 'R') {
+        this.toggleEndlessLoop();
+        return;
+      }
       if (e.code === 'Space') {
         if (!this.activeTape || this.activeTapeMissingAudio) return;
         e.preventDefault();
@@ -1586,7 +1600,54 @@ class Vienna3DApp {
     });
   }
 
+  private toggleEndlessLoop(): void {
+    this.endlessLoop = !this.endlessLoop;
+    this.audio.playToggleSwitch(this.endlessLoop);
+    const btn = this.root.querySelector<HTMLButtonElement>('[data-loop-btn]');
+    if (btn) {
+      btn.classList.toggle('active', this.endlessLoop);
+      btn.textContent = this.endlessLoop ? '↻ LOOP: ON' : '↻ LOOP';
+    }
+    this.crtDirty = true;
+    this.crtRenderer.showOsd(
+      this.endlessLoop ? 'ENDLESS LOOP: ON' : 'ENDLESS LOOP: OFF'
+    );
+  }
+
+  private cancelEndlessRewind(): void {
+    if (this.loopRewindTimer) {
+      window.clearTimeout(this.loopRewindTimer);
+      this.loopRewindTimer = 0;
+    }
+    this.loopRewindStartMs = 0;
+    this.stage?.cancelLoadedRewind();
+  }
+
+  private startEndlessRewindAndReplay(tape: TapeItem): void {
+    this.cancelEndlessRewind();
+    const durSec = this.loopRewindDurMs / 1000;
+    this.loopRewindStartMs = performance.now();
+    this.audio.playCassetteReeling(durSec);
+    this.stage.triggerLoadedRewind(durSec);
+    this.updateNowPlaying(tape.title, `${tape.artist} · ◄◄ REWINDING...`);
+    this.crtRenderer.showOsd('◄◄ REWINDING TAPE...');
+    this.crtDirty = true;
+
+    this.loopRewindTimer = window.setTimeout(() => {
+      this.loopRewindTimer = 0;
+      this.loopRewindStartMs = 0;
+      if (this.activeTape?.id !== tape.id || this.destroyed) return;
+      this.audio.playDeckButton('play');
+      this.audio.seek(0);
+      this.crtRenderer.invalidateLyrics();
+      this.crtDirty = true;
+      void this.audio.play();
+      this.crtRenderer.showOsd(`↻ REPLAY · ${tape.title.toUpperCase()}`);
+    }, this.loopRewindDurMs);
+  }
+
   private handleTransportButton(id: PlayerButtonId): void {
+    this.cancelEndlessRewind();
     if (id === 'eject') {
       if (this.activeTape) {
         this.audio.playDeckButton('eject');
@@ -1981,6 +2042,7 @@ class Vienna3DApp {
     autoPlay: boolean,
     options?: { stayOnStation?: boolean; immediate?: boolean }
   ): Promise<void> {
+    this.cancelEndlessRewind();
     if (!options?.immediate) {
       this.isEntryAutoTape = false;
     }
@@ -2248,6 +2310,7 @@ class Vienna3DApp {
   }
 
   private ejectCurrentTape(returnToShelf: boolean): void {
+    this.cancelEndlessRewind();
     this.audio.playMechanicalClunk('eject');
     this.audio.clearAudio();
     this.activeTape = null;
@@ -2334,7 +2397,18 @@ class Vienna3DApp {
     const dur = this.audio.duration;
     const progress = dur > 0 ? cur / dur : 0;
 
-    if (!this.isSeeking && dur > 0) {
+    if (this.loopRewindStartMs > 0 && dur > 0) {
+      // Smoothly wind the seek bar & elapsed clock backward while the cassette reels back to 00:00
+      const frac = Math.min(
+        1,
+        Math.max(0, (nowMs - this.loopRewindStartMs) / this.loopRewindDurMs)
+      );
+      const rewProgress = 1 - frac;
+      const seekEl = this.root.querySelector<HTMLInputElement>('[data-seek]');
+      if (seekEl) seekEl.value = String(Math.round(rewProgress * 1000));
+      const curEl = this.root.querySelector('[data-time-cur]');
+      if (curEl) curEl.textContent = formatTime(dur * rewProgress);
+    } else if (!this.isSeeking && dur > 0) {
       const seekEl = this.root.querySelector<HTMLInputElement>('[data-seek]');
       if (seekEl) seekEl.value = String(Math.round(progress * 1000));
       const curEl = this.root.querySelector('[data-time-cur]');

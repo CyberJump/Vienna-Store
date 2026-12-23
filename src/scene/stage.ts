@@ -140,6 +140,8 @@ export class ViennaStage {
   private blankCassette!: CassetteView;
   private loadedCassette: CassetteView | null = null;
   private ephemeralLoadedCassette: CassetteView | null = null;
+  private loadedRewindTimer = 0;
+  private loadedRewindDuration = 1.05;
 
   // 3D Vintage Wooden Playlist Boxes on the shelf
   private boxViews: PlaylistBoxView[] = [];
@@ -2090,6 +2092,15 @@ export class ViennaStage {
     });
   }
 
+  public triggerLoadedRewind(durationSec = 1.05): void {
+    this.loadedRewindDuration = Math.max(0.2, durationSec);
+    this.loadedRewindTimer = this.loadedRewindDuration;
+  }
+
+  public cancelLoadedRewind(): void {
+    this.loadedRewindTimer = 0;
+  }
+
   public animateLoadTape(
     tapeId: string,
     onInserted?: () => void,
@@ -2198,6 +2209,7 @@ export class ViennaStage {
   }
 
   public animateEjectTape(returnCameraToShelf = true, onDone?: () => void): void {
+    this.loadedRewindTimer = 0;
     const current = this.loadedCassette;
     if (!current) {
       if (returnCameraToShelf) this.setStation('shelf');
@@ -2749,7 +2761,14 @@ export class ViennaStage {
     for (const c of this.cassettes) c.updateHover(dt, this.calm);
     for (const b of this.boxViews) b.update(dt, this.calm);
     if (this.loadedCassette) {
-      this.loadedCassette.updatePlayback(dt, isPlaying, progress01);
+      if (this.loadedRewindTimer > 0) {
+        this.loadedRewindTimer = Math.max(0, this.loadedRewindTimer - dt);
+        const rewProg =
+          this.loadedRewindTimer / Math.max(0.01, this.loadedRewindDuration);
+        this.loadedCassette.updatePlayback(-dt * 7.5, true, rewProg);
+      } else {
+        this.loadedCassette.updatePlayback(dt, isPlaying, progress01);
+      }
     }
 
     this.player.update(dt);

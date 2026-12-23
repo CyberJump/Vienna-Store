@@ -688,6 +688,13 @@ body.calm-mode .film-grain {
   box-shadow: 2px 2px 0 rgba(51, 38, 27, 0.35);
 }
 
+.dock-btn.active {
+  background: var(--accent-amber-soft);
+  color: #7c3807;
+  border-color: var(--accent-amber);
+  box-shadow: inset 1px 1px 0 rgba(194, 102, 26, 0.25);
+}
+
 .dock-btn:hover:not(:disabled) {
   background: var(--paper-bg-deep);
   transform: translate(-1px, -1px);
