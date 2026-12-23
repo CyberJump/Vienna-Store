@@ -1,0 +1,1205 @@
+{
+  "version": 1,
+  "units": "export pixels; 2x logical size except exact requested backgrounds",
+  "lighting": "upper left",
+  "camera": "front",
+  "palette": {
+    "walnut": "#3a241e",
+    "brick": "#70483c",
+    "amber": "#f2b76b",
+    "cream": "#e8d7b6",
+    "plum": "#5b346b",
+    "violet": "#a76bd6",
+    "coral": "#d87350",
+    "ink": "#21151d"
+  },
+  "layerOrder": [
+    "background",
+    "case or sleeve",
+    "cassette or vinyl or frame",
+    "reel, label, door, prop",
+    "glass glare",
+    "scanlines",
+    "UI"
+  ],
+  "threejs": {
+    "textureColorSpace": "SRGBColorSpace",
+    "transparentMaterial": true,
+    "screenTextureAspect": 1,
+    "pivotRule": "coordinates measured from upper left in the listed image size"
+  },
+  "webReadyBytes": 724487,
+  "under5MB": true,
+  "assets": {
+    "shop_background_desktop.png": {
+      "file": "shop_background_desktop.png",
+      "size": [
+        2560,
+        1440
+      ],
+      "layer": 0,
+      "alpha": true,
+      "bytes": 3370537,
+      "webp": "shop_background_desktop.webp",
+      "webpBytes": 78596,
+      "camera": "front",
+      "logicalSize": [
+        1280,
+        720
+      ]
+    },
+    "shop_background_mobile.png": {
+      "file": "shop_background_mobile.png",
+      "size": [
+        1080,
+        1920
+      ],
+      "layer": 0,
+      "alpha": true,
+      "bytes": 1908665,
+      "webp": "shop_background_mobile.webp",
+      "webpBytes": 61542,
+      "camera": "front",
+      "logicalSize": [
+        540,
+        960
+      ]
+    },
+    "cassette_reel.png": {
+      "file": "cassette_reel.png",
+      "size": [
+        180,
+        180
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 2341,
+      "webp": "cassette_reel.webp",
+      "webpBytes": 3876,
+      "pivot": [
+        90,
+        90
+      ]
+    },
+    "cassette_charcoal_front.png": {
+      "file": "cassette_charcoal_front.png",
+      "size": [
+        1024,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 11587,
+      "webp": "cassette_charcoal_front.webp",
+      "webpBytes": 18452,
+      "labelArea": [
+        84,
+        99,
+        856,
+        223
+      ],
+      "reelCentres": [
+        [
+          352,
+          400
+        ],
+        [
+          672,
+          400
+        ]
+      ],
+      "logicalSize": [
+        512,
+        320
+      ]
+    },
+    "cassette_charcoal_spine.png": {
+      "file": "cassette_charcoal_spine.png",
+      "size": [
+        128,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 1982,
+      "webp": "cassette_charcoal_spine.webp",
+      "webpBytes": 1846,
+      "labelArea": [
+        23,
+        87,
+        82,
+        466
+      ]
+    },
+    "cassette_box_charcoal_front.png": {
+      "file": "cassette_box_charcoal_front.png",
+      "size": [
+        1152,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7190,
+      "webp": "cassette_box_charcoal_front.webp",
+      "webpBytes": 8236,
+      "labelArea": [
+        88,
+        68,
+        976,
+        77
+      ],
+      "slotArea": [
+        76,
+        156,
+        1000,
+        538
+      ]
+    },
+    "cassette_box_charcoal_spine.png": {
+      "file": "cassette_box_charcoal_spine.png",
+      "size": [
+        160,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 2012,
+      "webp": "cassette_box_charcoal_spine.webp",
+      "webpBytes": 1628,
+      "labelArea": [
+        27,
+        83,
+        106,
+        615
+      ]
+    },
+    "cassette_cream_front.png": {
+      "file": "cassette_cream_front.png",
+      "size": [
+        1024,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 11556,
+      "webp": "cassette_cream_front.webp",
+      "webpBytes": 16846,
+      "labelArea": [
+        84,
+        99,
+        856,
+        223
+      ],
+      "reelCentres": [
+        [
+          352,
+          400
+        ],
+        [
+          672,
+          400
+        ]
+      ],
+      "logicalSize": [
+        512,
+        320
+      ]
+    },
+    "cassette_cream_spine.png": {
+      "file": "cassette_cream_spine.png",
+      "size": [
+        128,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 1954,
+      "webp": "cassette_cream_spine.webp",
+      "webpBytes": 1668,
+      "labelArea": [
+        23,
+        87,
+        82,
+        466
+      ]
+    },
+    "cassette_box_cream_front.png": {
+      "file": "cassette_box_cream_front.png",
+      "size": [
+        1152,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7199,
+      "webp": "cassette_box_cream_front.webp",
+      "webpBytes": 7886,
+      "labelArea": [
+        88,
+        68,
+        976,
+        77
+      ],
+      "slotArea": [
+        76,
+        156,
+        1000,
+        538
+      ]
+    },
+    "cassette_box_cream_spine.png": {
+      "file": "cassette_box_cream_spine.png",
+      "size": [
+        160,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 2005,
+      "webp": "cassette_box_cream_spine.webp",
+      "webpBytes": 1568,
+      "labelArea": [
+        27,
+        83,
+        106,
+        615
+      ]
+    },
+    "cassette_amber_front.png": {
+      "file": "cassette_amber_front.png",
+      "size": [
+        1024,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 11477,
+      "webp": "cassette_amber_front.webp",
+      "webpBytes": 18616,
+      "labelArea": [
+        84,
+        99,
+        856,
+        223
+      ],
+      "reelCentres": [
+        [
+          352,
+          400
+        ],
+        [
+          672,
+          400
+        ]
+      ],
+      "logicalSize": [
+        512,
+        320
+      ]
+    },
+    "cassette_amber_spine.png": {
+      "file": "cassette_amber_spine.png",
+      "size": [
+        128,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 1909,
+      "webp": "cassette_amber_spine.webp",
+      "webpBytes": 1712,
+      "labelArea": [
+        23,
+        87,
+        82,
+        466
+      ]
+    },
+    "cassette_box_amber_front.png": {
+      "file": "cassette_box_amber_front.png",
+      "size": [
+        1152,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7260,
+      "webp": "cassette_box_amber_front.webp",
+      "webpBytes": 8524,
+      "labelArea": [
+        88,
+        68,
+        976,
+        77
+      ],
+      "slotArea": [
+        76,
+        156,
+        1000,
+        538
+      ]
+    },
+    "cassette_box_amber_spine.png": {
+      "file": "cassette_box_amber_spine.png",
+      "size": [
+        160,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 2012,
+      "webp": "cassette_box_amber_spine.webp",
+      "webpBytes": 1644,
+      "labelArea": [
+        27,
+        83,
+        106,
+        615
+      ]
+    },
+    "cassette_cobalt_front.png": {
+      "file": "cassette_cobalt_front.png",
+      "size": [
+        1024,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 11681,
+      "webp": "cassette_cobalt_front.webp",
+      "webpBytes": 19272,
+      "labelArea": [
+        84,
+        99,
+        856,
+        223
+      ],
+      "reelCentres": [
+        [
+          352,
+          400
+        ],
+        [
+          672,
+          400
+        ]
+      ],
+      "logicalSize": [
+        512,
+        320
+      ]
+    },
+    "cassette_cobalt_spine.png": {
+      "file": "cassette_cobalt_spine.png",
+      "size": [
+        128,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 1976,
+      "webp": "cassette_cobalt_spine.webp",
+      "webpBytes": 1872,
+      "labelArea": [
+        23,
+        87,
+        82,
+        466
+      ]
+    },
+    "cassette_box_cobalt_front.png": {
+      "file": "cassette_box_cobalt_front.png",
+      "size": [
+        1152,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7221,
+      "webp": "cassette_box_cobalt_front.webp",
+      "webpBytes": 8532,
+      "labelArea": [
+        88,
+        68,
+        976,
+        77
+      ],
+      "slotArea": [
+        76,
+        156,
+        1000,
+        538
+      ]
+    },
+    "cassette_box_cobalt_spine.png": {
+      "file": "cassette_box_cobalt_spine.png",
+      "size": [
+        160,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 2031,
+      "webp": "cassette_box_cobalt_spine.webp",
+      "webpBytes": 1668,
+      "labelArea": [
+        27,
+        83,
+        106,
+        615
+      ]
+    },
+    "cassette_ruby_front.png": {
+      "file": "cassette_ruby_front.png",
+      "size": [
+        1024,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 11583,
+      "webp": "cassette_ruby_front.webp",
+      "webpBytes": 18168,
+      "labelArea": [
+        84,
+        99,
+        856,
+        223
+      ],
+      "reelCentres": [
+        [
+          352,
+          400
+        ],
+        [
+          672,
+          400
+        ]
+      ],
+      "logicalSize": [
+        512,
+        320
+      ]
+    },
+    "cassette_ruby_spine.png": {
+      "file": "cassette_ruby_spine.png",
+      "size": [
+        128,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 1946,
+      "webp": "cassette_ruby_spine.webp",
+      "webpBytes": 1512,
+      "labelArea": [
+        23,
+        87,
+        82,
+        466
+      ]
+    },
+    "cassette_box_ruby_front.png": {
+      "file": "cassette_box_ruby_front.png",
+      "size": [
+        1152,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7204,
+      "webp": "cassette_box_ruby_front.webp",
+      "webpBytes": 8236,
+      "labelArea": [
+        88,
+        68,
+        976,
+        77
+      ],
+      "slotArea": [
+        76,
+        156,
+        1000,
+        538
+      ]
+    },
+    "cassette_box_ruby_spine.png": {
+      "file": "cassette_box_ruby_spine.png",
+      "size": [
+        160,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 2036,
+      "webp": "cassette_box_ruby_spine.webp",
+      "webpBytes": 1492,
+      "labelArea": [
+        27,
+        83,
+        106,
+        615
+      ]
+    },
+    "cassette_sage_front.png": {
+      "file": "cassette_sage_front.png",
+      "size": [
+        1024,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 11574,
+      "webp": "cassette_sage_front.webp",
+      "webpBytes": 18140,
+      "labelArea": [
+        84,
+        99,
+        856,
+        223
+      ],
+      "reelCentres": [
+        [
+          352,
+          400
+        ],
+        [
+          672,
+          400
+        ]
+      ],
+      "logicalSize": [
+        512,
+        320
+      ]
+    },
+    "cassette_sage_spine.png": {
+      "file": "cassette_sage_spine.png",
+      "size": [
+        128,
+        640
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 1959,
+      "webp": "cassette_sage_spine.webp",
+      "webpBytes": 1634,
+      "labelArea": [
+        23,
+        87,
+        82,
+        466
+      ]
+    },
+    "cassette_box_sage_front.png": {
+      "file": "cassette_box_sage_front.png",
+      "size": [
+        1152,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7271,
+      "webp": "cassette_box_sage_front.webp",
+      "webpBytes": 8224,
+      "labelArea": [
+        88,
+        68,
+        976,
+        77
+      ],
+      "slotArea": [
+        76,
+        156,
+        1000,
+        538
+      ]
+    },
+    "cassette_box_sage_spine.png": {
+      "file": "cassette_box_sage_spine.png",
+      "size": [
+        160,
+        760
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 2043,
+      "webp": "cassette_box_sage_spine.webp",
+      "webpBytes": 1630,
+      "labelArea": [
+        27,
+        83,
+        106,
+        615
+      ]
+    },
+    "vinyl_record.png": {
+      "file": "vinyl_record.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 56060,
+      "webp": "vinyl_record.webp",
+      "webpBytes": 133614,
+      "labelArea": [
+        365,
+        365,
+        294,
+        294
+      ],
+      "pivot": [
+        512,
+        512
+      ]
+    },
+    "vinyl_record_label.png": {
+      "file": "vinyl_record_label.png",
+      "size": [
+        294,
+        294
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 2020,
+      "webp": "vinyl_record_label.webp",
+      "webpBytes": 4056,
+      "pivot": [
+        147,
+        147
+      ]
+    },
+    "vinyl_sleeve_charcoal.png": {
+      "file": "vinyl_sleeve_charcoal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7722,
+      "webp": "vinyl_sleeve_charcoal.webp",
+      "webpBytes": 7516,
+      "labelArea": [
+        70,
+        93,
+        884,
+        122
+      ]
+    },
+    "vinyl_sleeve_cream.png": {
+      "file": "vinyl_sleeve_cream.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7598,
+      "webp": "vinyl_sleeve_cream.webp",
+      "webpBytes": 6634,
+      "labelArea": [
+        70,
+        93,
+        884,
+        122
+      ]
+    },
+    "vinyl_sleeve_amber.png": {
+      "file": "vinyl_sleeve_amber.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7678,
+      "webp": "vinyl_sleeve_amber.webp",
+      "webpBytes": 7870,
+      "labelArea": [
+        70,
+        93,
+        884,
+        122
+      ]
+    },
+    "vinyl_sleeve_cobalt.png": {
+      "file": "vinyl_sleeve_cobalt.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7668,
+      "webp": "vinyl_sleeve_cobalt.webp",
+      "webpBytes": 7840,
+      "labelArea": [
+        70,
+        93,
+        884,
+        122
+      ]
+    },
+    "vinyl_sleeve_ruby.png": {
+      "file": "vinyl_sleeve_ruby.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7697,
+      "webp": "vinyl_sleeve_ruby.webp",
+      "webpBytes": 7616,
+      "labelArea": [
+        70,
+        93,
+        884,
+        122
+      ]
+    },
+    "vinyl_sleeve_sage.png": {
+      "file": "vinyl_sleeve_sage.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "layer": 1,
+      "alpha": true,
+      "bytes": 7644,
+      "webp": "vinyl_sleeve_sage.webp",
+      "webpBytes": 7658,
+      "labelArea": [
+        70,
+        93,
+        884,
+        122
+      ]
+    },
+    "deck_body.png": {
+      "file": "deck_body.png",
+      "size": [
+        2048,
+        760
+      ],
+      "layer": 0,
+      "alpha": true,
+      "bytes": 15527,
+      "webp": "deck_body.webp",
+      "webpBytes": 25284,
+      "doorArea": [
+        140,
+        180,
+        920,
+        408
+      ],
+      "buttonCentres": [
+        [
+          236,
+          646
+        ],
+        [
+          364,
+          646
+        ],
+        [
+          492,
+          646
+        ],
+        [
+          620,
+          646
+        ],
+        [
+          748,
+          646
+        ],
+        [
+          876,
+          646
+        ]
+      ]
+    },
+    "deck_door_open.png": {
+      "file": "deck_door_open.png",
+      "size": [
+        920,
+        408
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 1994,
+      "webp": "deck_door_open.webp",
+      "webpBytes": 2050,
+      "pivot": [
+        460,
+        396
+      ]
+    },
+    "deck_door_closed.png": {
+      "file": "deck_door_closed.png",
+      "size": [
+        920,
+        408
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 2836,
+      "webp": "deck_door_closed.webp",
+      "webpBytes": 4508,
+      "pivot": [
+        460,
+        396
+      ]
+    },
+    "deck_button_play_up.png": {
+      "file": "deck_button_play_up.png",
+      "size": [
+        224,
+        112
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 459,
+      "webp": "deck_button_play_up.webp",
+      "webpBytes": 576,
+      "state": "up"
+    },
+    "deck_button_play_pressed.png": {
+      "file": "deck_button_play_pressed.png",
+      "size": [
+        224,
+        112
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 453,
+      "webp": "deck_button_play_pressed.webp",
+      "webpBytes": 560,
+      "state": "pressed"
+    },
+    "deck_button_pause_up.png": {
+      "file": "deck_button_pause_up.png",
+      "size": [
+        224,
+        112
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 459,
+      "webp": "deck_button_pause_up.webp",
+      "webpBytes": 576,
+      "state": "up"
+    },
+    "deck_button_pause_pressed.png": {
+      "file": "deck_button_pause_pressed.png",
+      "size": [
+        224,
+        112
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 453,
+      "webp": "deck_button_pause_pressed.webp",
+      "webpBytes": 560,
+      "state": "pressed"
+    },
+    "deck_button_eject_up.png": {
+      "file": "deck_button_eject_up.png",
+      "size": [
+        224,
+        112
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 459,
+      "webp": "deck_button_eject_up.webp",
+      "webpBytes": 576,
+      "state": "up"
+    },
+    "deck_button_eject_pressed.png": {
+      "file": "deck_button_eject_pressed.png",
+      "size": [
+        224,
+        112
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 453,
+      "webp": "deck_button_eject_pressed.webp",
+      "webpBytes": 560,
+      "state": "pressed"
+    },
+    "crt_frame.png": {
+      "file": "crt_frame.png",
+      "size": [
+        1600,
+        1600
+      ],
+      "layer": 2,
+      "alpha": true,
+      "bytes": 16117,
+      "webp": "crt_frame.webp",
+      "webpBytes": 15054,
+      "screenOpening": [
+        240,
+        240,
+        1120,
+        1120
+      ],
+      "screenAspect": 1
+    },
+    "crt_glare.png": {
+      "file": "crt_glare.png",
+      "size": [
+        1600,
+        1600
+      ],
+      "layer": 4,
+      "alpha": true,
+      "bytes": 304836,
+      "webp": "crt_glare.webp",
+      "webpBytes": 46176
+    },
+    "crt_scanlines.png": {
+      "file": "crt_scanlines.png",
+      "size": [
+        1600,
+        1600
+      ],
+      "layer": 5,
+      "alpha": true,
+      "bytes": 11724,
+      "webp": "crt_scanlines.webp",
+      "webpBytes": 16976
+    },
+    "prop_lamp.png": {
+      "file": "prop_lamp.png",
+      "size": [
+        520,
+        820
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 4173,
+      "webp": "prop_lamp.webp",
+      "webpBytes": 6534
+    },
+    "prop_plant.png": {
+      "file": "prop_plant.png",
+      "size": [
+        600,
+        780
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 6637,
+      "webp": "prop_plant.webp",
+      "webpBytes": 10712
+    },
+    "prop_poster.png": {
+      "file": "prop_poster.png",
+      "size": [
+        640,
+        900
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 5708,
+      "webp": "prop_poster.webp",
+      "webpBytes": 9296
+    },
+    "prop_crate.png": {
+      "file": "prop_crate.png",
+      "size": [
+        760,
+        540
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 3118,
+      "webp": "prop_crate.webp",
+      "webpBytes": 5122
+    },
+    "prop_neon_on.png": {
+      "file": "prop_neon_on.png",
+      "size": [
+        1100,
+        360
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 90370,
+      "webp": "prop_neon_on.webp",
+      "webpBytes": 50418
+    },
+    "prop_neon_off.png": {
+      "file": "prop_neon_off.png",
+      "size": [
+        1100,
+        360
+      ],
+      "layer": 3,
+      "alpha": true,
+      "bytes": 3371,
+      "webp": "prop_neon_off.webp",
+      "webpBytes": 4232
+    },
+    "prop_sticker_1.png": {
+      "file": "prop_sticker_1.png",
+      "size": [
+        260,
+        180
+      ],
+      "layer": 4,
+      "alpha": true,
+      "bytes": 1277,
+      "webp": "prop_sticker_1.webp",
+      "webpBytes": 2358
+    },
+    "prop_sticker_2.png": {
+      "file": "prop_sticker_2.png",
+      "size": [
+        260,
+        180
+      ],
+      "layer": 4,
+      "alpha": true,
+      "bytes": 1278,
+      "webp": "prop_sticker_2.webp",
+      "webpBytes": 2444
+    },
+    "prop_sticker_3.png": {
+      "file": "prop_sticker_3.png",
+      "size": [
+        260,
+        180
+      ],
+      "layer": 4,
+      "alpha": true,
+      "bytes": 1275,
+      "webp": "prop_sticker_3.webp",
+      "webpBytes": 1892
+    },
+    "ui_play.svg": {
+      "file": "ui_play.svg",
+      "size": [
+        100,
+        100
+      ],
+      "layer": 6,
+      "bytes": 175
+    },
+    "ui_play.png": {
+      "file": "ui_play.png",
+      "size": [
+        200,
+        200
+      ],
+      "layer": 6,
+      "alpha": true,
+      "bytes": 589,
+      "webp": "ui_play.webp",
+      "webpBytes": 724
+    },
+    "ui_pause.svg": {
+      "file": "ui_pause.svg",
+      "size": [
+        100,
+        100
+      ],
+      "layer": 6,
+      "bytes": 199
+    },
+    "ui_pause.png": {
+      "file": "ui_pause.png",
+      "size": [
+        200,
+        200
+      ],
+      "layer": 6,
+      "alpha": true,
+      "bytes": 439,
+      "webp": "ui_pause.webp",
+      "webpBytes": 502
+    },
+    "ui_eject.svg": {
+      "file": "ui_eject.svg",
+      "size": [
+        100,
+        100
+      ],
+      "layer": 6,
+      "bytes": 197
+    },
+    "ui_eject.png": {
+      "file": "ui_eject.png",
+      "size": [
+        200,
+        200
+      ],
+      "layer": 6,
+      "alpha": true,
+      "bytes": 614,
+      "webp": "ui_eject.webp",
+      "webpBytes": 864
+    },
+    "ui_volume.svg": {
+      "file": "ui_volume.svg",
+      "size": [
+        100,
+        100
+      ],
+      "layer": 6,
+      "bytes": 212
+    },
+    "ui_volume.png": {
+      "file": "ui_volume.png",
+      "size": [
+        200,
+        200
+      ],
+      "layer": 6,
+      "alpha": true,
+      "bytes": 675,
+      "webp": "ui_volume.webp",
+      "webpBytes": 912
+    },
+    "ui_make_tape.svg": {
+      "file": "ui_make_tape.svg",
+      "size": [
+        512,
+        320
+      ],
+      "layer": 6,
+      "labelArea": [
+        47,
+        221,
+        418,
+        48
+      ],
+      "bytes": 420
+    },
+    "ui_make_tape.png": {
+      "file": "ui_make_tape.png",
+      "size": [
+        1024,
+        640
+      ],
+      "layer": 6,
+      "alpha": true,
+      "bytes": 5369,
+      "webp": "ui_make_tape.webp",
+      "webpBytes": 7994,
+      "labelArea": [
+        94,
+        442,
+        836,
+        96
+      ]
+    }
+  }
+}

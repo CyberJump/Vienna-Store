@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: vienna-cassette-store
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/yt/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      # Optional: if YouTube challenges Render's cloud IP, add YT_COOKIES_B64 in Render Dashboard
