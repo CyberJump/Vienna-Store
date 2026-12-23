@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -11,6 +13,12 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 const CACHE_DIR = path.join(os.tmpdir(), 'vienna-yt-cache');
 const COOKIES_WORK_PATH = path.join(os.tmpdir(), 'vienna-yt-cookies.txt');
 const RENDER_SECRET_COOKIES = '/etc/secrets/cookies.txt';
+
+// Optional PC-relay proxy configuration (set YT_UPSTREAM_URL on Render to point to your PC tunnel)
+const UPSTREAM_URL = (process.env.YT_UPSTREAM_URL || '').trim().replace(/\/+$/, '');
+const UPSTREAM_SECRET = (process.env.YT_UPSTREAM_SECRET || '').trim();
+// Optional auth guard when running THIS server on your PC as a relay host
+const RELAY_SECRET = (process.env.YT_RELAY_SECRET || '').trim();
 
 const inFlightDownloads = new Map();
 const lastErrors = new Map();
@@ -50,13 +58,20 @@ function ensureCacheDir() {
   fs.mkdirSync(CACHE_DIR, { recursive: true });
 }
 
+function getUpstreamHeaders() {
+  const headers = { 'user-agent': 'Vienna-Relay/1.0' };
+  if (UPSTREAM_SECRET) headers['x-vienna-secret'] = UPSTREAM_SECRET;
+  return headers;
+}
+
+function isAuthorizedRelayRequest(req) {
+  if (!RELAY_SECRET) return true;
+  const supplied = String(req.headers['x-vienna-secret'] || '').trim();
+  return supplied === RELAY_SECRET;
+}
+
 /**
- * Load YouTube cookies for cloud datacenter IPs (e.g. Render) from any of:
- *   1. Render Secret File: /etc/secrets/cookies.txt
- *   2. Custom path env:    YT_COOKIES_PATH
- *   3. Base64 env var:     YT_COOKIES_B64
- *   4. Raw text env var:   YT_COOKIES
- * Always copies into a writable /tmp path because yt-dlp updates the cookie jar on exit.
+ * Load YouTube cookies for cloud datacenter IPs (optional fallback when not using YT_UPSTREAM_URL).
  */
 function getCookieArgs() {
   try {
@@ -82,7 +97,9 @@ function getCookieArgs() {
         fs.writeFileSync(COOKIES_WORK_PATH, raw, 'utf-8');
         activeCookieSource = 'YT_COOKIES';
       }
-      console.log(`[vienna-yt] cookies source: ${activeCookieSource}`);
+      if (!UPSTREAM_URL) {
+        console.log(`[vienna-yt] cookies source: ${activeCookieSource}`);
+      }
     }
 
     if (activeCookieSource !== 'none' && fs.existsSync(COOKIES_WORK_PATH)) {
@@ -224,7 +241,7 @@ function summarizeYtError(stderr) {
     .filter(Boolean);
   const errLine = [...lines].reverse().find((l) => l.startsWith('ERROR:')) || lines[lines.length - 1] || '';
   if (/sign in to confirm|not a bot|cookies/i.test(stderr)) {
-    return 'YouTube blocked this cloud server IP (bot check). Add cookies.txt in Render -> Environment -> Secret Files (or YT_COOKIES_B64).';
+    return 'YouTube blocked this cloud server IP. Connect your PC relay (YT_UPSTREAM_URL) or valid cookies.';
   }
   return errLine.replace(/^ERROR:\s*/, '') || 'Failed to download YouTube video.';
 }
@@ -285,6 +302,74 @@ function findCachedVideoFile(videoId) {
   return null;
 }
 
+/**
+ * Fetch the video from the user's home PC relay (YT_UPSTREAM_URL) and cache it
+ * locally on Render's /tmp disk so subsequent plays & seeks are served directly by Render.
+ */
+async function fetchVideoFromUpstream(videoId) {
+  ensureCacheDir();
+  const url = `${UPSTREAM_URL}/api/yt/stream?id=${encodeURIComponent(videoId)}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 120000);
+
+  const tmpPath = path.join(CACHE_DIR, `${videoId}.relay.part`);
+  try {
+    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+  } catch {
+    // ignore
+  }
+
+  try {
+    const upRes = await fetch(url, {
+      headers: getUpstreamHeaders(),
+      signal: ctrl.signal,
+    });
+
+    if (!upRes.ok || !upRes.body) {
+      let detail = `Upstream PC relay returned HTTP ${upRes.status}`;
+      try {
+        const errJson = await upRes.json();
+        if (errJson?.error) detail = errJson.error;
+      } catch {
+        // ignore
+      }
+      throw new Error(detail);
+    }
+
+    const ct = (upRes.headers.get('content-type') || 'video/mp4').toLowerCase();
+    const ext = ct.includes('webm') ? '.webm' : '.mp4';
+    const finalPath = path.join(CACHE_DIR, `${videoId}${ext}`);
+
+    await pipeline(Readable.fromWeb(upRes.body), fs.createWriteStream(tmpPath));
+    if (!fs.existsSync(tmpPath) || fs.statSync(tmpPath).size < 10000) {
+      throw new Error('Upstream PC relay returned an empty video file.');
+    }
+
+    fs.renameSync(tmpPath, finalPath);
+    lastErrors.delete(videoId);
+    console.log(`[vienna-yt] cached ${videoId}${ext} from PC relay (${fs.statSync(finalPath).size} bytes)`);
+    return {
+      filePath: finalPath,
+      contentType: ext === '.webm' ? 'video/webm' : 'video/mp4',
+    };
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore
+    }
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const friendly =
+      rawMsg.includes('fetch failed') || rawMsg.includes('abort') || rawMsg.includes('ECONNREFUSED')
+        ? 'PC video relay is offline — start your local Vienna PC relay to stream YouTube tracks.'
+        : rawMsg;
+    lastErrors.set(videoId, friendly);
+    throw new Error(friendly);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function ensureVideoCached(runner, videoId) {
   const cached = findCachedVideoFile(videoId);
   if (cached) return cached;
@@ -293,12 +378,20 @@ async function ensureVideoCached(runner, videoId) {
   if (existing) return existing;
 
   const job = (async () => {
+    // Primary path on Render when YT_UPSTREAM_URL is configured: fetch from home PC relay!
+    if (UPSTREAM_URL) {
+      return await fetchVideoFromUpstream(videoId);
+    }
+
+    if (!runner) {
+      throw new Error('yt-dlp is not available in this container.');
+    }
+
     const cookieArgs = getCookieArgs();
     const url = `https://www.youtube.com/watch?v=${videoId}`;
     const formatSel =
       '18/best[ext=mp4][acodec!=none][vcodec!=none][height<=480]/bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[acodec!=none][vcodec!=none][height<=480]/best[acodec!=none][vcodec!=none]/best';
 
-    // Try standard client first (with cookies if present), then fallback clients if cloud IP is challenged
     const attempts = cookieArgs.length > 0
       ? [
           { label: 'cookies-default', extra: [] },
@@ -314,7 +407,6 @@ async function ensureVideoCached(runner, videoId) {
 
     for (const attempt of attempts) {
       const partPrefix = `${videoId}.part`;
-      // Clean any previous partial files for this video
       for (const f of fs.readdirSync(CACHE_DIR)) {
         if (f.startsWith(partPrefix)) {
           try {
@@ -378,6 +470,25 @@ async function ensureVideoCached(runner, videoId) {
   }
 }
 
+async function probeUpstreamHealth() {
+  if (!UPSTREAM_URL) return { reachable: false, info: null };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4500);
+  try {
+    const res = await fetch(`${UPSTREAM_URL}/api/yt/health`, {
+      headers: getUpstreamHeaders(),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return { reachable: false, info: null };
+    const info = await res.json();
+    return { reachable: Boolean(info?.available), info };
+  } catch {
+    return { reachable: false, info: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handleApi(req, res, parsed) {
   const route = parsed.pathname;
 
@@ -395,10 +506,24 @@ async function handleApi(req, res, parsed) {
   if (!route.startsWith('/api/yt/')) return false;
 
   if (route === '/api/yt/health') {
+    if (UPSTREAM_URL) {
+      const up = await probeUpstreamHealth();
+      sendJson(res, 200, {
+        available: up.reachable,
+        mode: 'upstream-relay',
+        upstreamConfigured: true,
+        upstreamReachable: up.reachable,
+        upstreamRunner: up.info?.runner ?? null,
+        upstreamVersion: up.info?.version ?? null,
+      });
+      return true;
+    }
+
     const runner = await detectRunner();
     const hasCookies = getCookieArgs().length > 0;
     sendJson(res, 200, {
       available: Boolean(runner),
+      mode: RELAY_SECRET ? 'pc-relay-host' : 'local',
       runner: runner ? `${runner.cmd} ${runner.baseArgs.join(' ')}`.trim() : null,
       version: cachedRunnerVersion,
       ffmpeg: Boolean(cachedHasFfmpeg),
@@ -413,6 +538,7 @@ async function handleApi(req, res, parsed) {
     sendJson(res, 200, {
       id,
       error: id ? lastErrors.get(id) || null : null,
+      mode: UPSTREAM_URL ? 'upstream-relay' : 'local',
       cookies: getCookieArgs().length > 0,
     });
     return true;
@@ -488,9 +614,9 @@ async function handleApi(req, res, parsed) {
     return true;
   }
 
-  const runner = await detectRunner();
-  if (!runner) {
-    sendJson(res, 503, { error: 'yt-dlp is not available in this container.' });
+  // Guard protected yt-dlp routes when running as a PC relay host with YT_RELAY_SECRET set
+  if (!isAuthorizedRelayRequest(req)) {
+    sendJson(res, 401, { error: 'Unauthorized relay request (missing or invalid x-vienna-secret).' });
     return true;
   }
 
@@ -500,7 +626,32 @@ async function handleApi(req, res, parsed) {
     return true;
   }
 
+  // ── /api/yt/info ──────────────────────────────────────────
   if (route === '/api/yt/info') {
+    if (UPSTREAM_URL) {
+      try {
+        const upRes = await fetch(
+          `${UPSTREAM_URL}/api/yt/info?id=${encodeURIComponent(videoId)}`,
+          { headers: getUpstreamHeaders() }
+        );
+        const body = await upRes.text();
+        res.statusCode = upRes.status;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(body);
+      } catch {
+        sendJson(res, 502, {
+          error: 'PC video relay is offline — start your local Vienna PC relay to inspect YouTube links.',
+        });
+      }
+      return true;
+    }
+
+    const runner = await detectRunner();
+    if (!runner) {
+      sendJson(res, 503, { error: 'yt-dlp is not available in this container.' });
+      return true;
+    }
+
     const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
     const result = await runCommand(
       runner.cmd,
@@ -545,7 +696,9 @@ async function handleApi(req, res, parsed) {
     return true;
   }
 
+  // ── /api/yt/stream ────────────────────────────────────────
   if (route === '/api/yt/stream') {
+    const runner = UPSTREAM_URL ? null : await detectRunner();
     try {
       const { filePath, contentType } = await ensureVideoCached(runner, videoId);
       streamFileWithRanges(req, res, filePath, contentType);
@@ -557,6 +710,7 @@ async function handleApi(req, res, parsed) {
     return true;
   }
 
+  // ── /api/yt/captions ──────────────────────────────────────
   if (route === '/api/yt/captions') {
     ensureCacheDir();
     const subPrefix = path.join(CACHE_DIR, `${videoId}_sub`);
@@ -564,32 +718,52 @@ async function handleApi(req, res, parsed) {
       fs.readdirSync(CACHE_DIR).find((f) => f.startsWith(`${videoId}_sub`) && f.endsWith('.vtt'));
 
     let vttFile = findVtt();
-    if (!vttFile) {
-      const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
-      await runCommand(
-        runner.cmd,
-        [
-          ...runner.baseArgs,
-          '--js-runtimes',
-          'node',
-          '--force-ipv4',
-          ...getCookieArgs(),
-          '--no-playlist',
-          '--no-warnings',
-          '--skip-download',
-          '--write-subs',
-          '--write-auto-subs',
-          '--sub-langs',
-          'en.*,en',
-          '--sub-format',
-          'vtt',
-          '-o',
-          subPrefix,
-          ytUrl,
-        ],
-        25000
-      );
-      vttFile = findVtt();
+    if (!vttFile && UPSTREAM_URL) {
+      try {
+        const upRes = await fetch(
+          `${UPSTREAM_URL}/api/yt/captions?id=${encodeURIComponent(videoId)}`,
+          { headers: getUpstreamHeaders() }
+        );
+        if (upRes.ok) {
+          const vttText = await upRes.text();
+          if (vttText.trim()) {
+            const outPath = path.join(CACHE_DIR, `${videoId}_sub.en.vtt`);
+            fs.writeFileSync(outPath, vttText, 'utf-8');
+            vttFile = `${videoId}_sub.en.vtt`;
+          }
+        }
+      } catch {
+        // ignore captions failure
+      }
+    } else if (!vttFile) {
+      const runner = await detectRunner();
+      if (runner) {
+        const ytUrl = `https://www.youtube.com/watch?v=${videoId}`;
+        await runCommand(
+          runner.cmd,
+          [
+            ...runner.baseArgs,
+            '--js-runtimes',
+            'node',
+            '--force-ipv4',
+            ...getCookieArgs(),
+            '--no-playlist',
+            '--no-warnings',
+            '--skip-download',
+            '--write-subs',
+            '--write-auto-subs',
+            '--sub-langs',
+            'en.*,en',
+            '--sub-format',
+            'vtt',
+            '-o',
+            subPrefix,
+            ytUrl,
+          ],
+          25000
+        );
+        vttFile = findVtt();
+      }
     }
 
     if (vttFile) {
@@ -621,7 +795,6 @@ function serveStatic(req, res, parsed) {
   }
 
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    // Only fall back to index.html for navigation routes, not missing static assets
     if (!path.extname(safePath)) {
       filePath = path.join(DIST_DIR, 'index.html');
     } else {
@@ -650,8 +823,16 @@ const server = http.createServer((req, res) => {
   })();
 });
 
-void detectRunner();
-getCookieArgs();
+if (UPSTREAM_URL) {
+  console.log(`[vienna-yt] running in PC-relay proxy mode -> ${UPSTREAM_URL}`);
+} else {
+  void detectRunner();
+  getCookieArgs();
+  if (RELAY_SECRET) {
+    console.log('[vienna-yt] running in protected PC-relay host mode (YT_RELAY_SECRET enabled)');
+  }
+}
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Vienna production server listening on http://0.0.0.0:${PORT}`);
 });
