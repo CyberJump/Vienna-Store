@@ -59,7 +59,11 @@ function ensureCacheDir() {
 }
 
 function getUpstreamHeaders() {
-  const headers = { 'user-agent': 'Vienna-Relay/1.0' };
+  const headers = {
+    'user-agent': 'Vienna-Relay/1.0',
+    // Bypass ngrok free-tier HTML interstitial warning when relaying through ngrok
+    'ngrok-skip-browser-warning': '1',
+  };
   if (UPSTREAM_SECRET) headers['x-vienna-secret'] = UPSTREAM_SECRET;
   return headers;
 }

@@ -1,6 +1,7 @@
 param(
   [int]$Port = 3001,
-  [string]$Secret = ""
+  [string]$Secret = "",
+  [string]$NgrokDomain = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -18,38 +19,66 @@ if ($Secret) {
 
 $relayProc = Start-Process -FilePath "node" -ArgumentList "server/prodServer.mjs" -NoNewWindow -PassThru
 
+function Find-NgrokExe {
+  $cmd = Get-Command ngrok -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  $candidates = @(
+    "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ngrok.exe",
+    "$env:LOCALAPPDATA\ngrok\ngrok.exe",
+    "C:\Program Files\ngrok\ngrok.exe"
+  )
+  foreach ($c in $candidates) {
+    if (Test-Path $c) { return $c }
+  }
+  $pkg = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok*" -Recurse -Filter "ngrok.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($pkg) { return $pkg.FullName }
+  return $null
+}
+
+function Find-CloudflaredExe {
+  $cmd = Get-Command cloudflared -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  foreach ($c in @("C:\Program Files (x86)\cloudflared\cloudflared.exe", "C:\Program Files\cloudflared\cloudflared.exe")) {
+    if (Test-Path $c) { return $c }
+  }
+  return $null
+}
+
 try {
   Start-Sleep -Seconds 1
-  $cfCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
-  $cfExe = if ($cfCmd) {
-    $cfCmd.Source
-  } elseif (Test-Path "C:\Program Files (x86)\cloudflared\cloudflared.exe") {
-    "C:\Program Files (x86)\cloudflared\cloudflared.exe"
-  } elseif (Test-Path "C:\Program Files\cloudflared\cloudflared.exe") {
-    "C:\Program Files\cloudflared\cloudflared.exe"
-  } else {
-    $null
-  }
+  $ngrokExe = Find-NgrokExe
+  $cfExe = Find-CloudflaredExe
 
-  if ($cfExe) {
+  if ($NgrokDomain) {
+    if (-not $ngrokExe) {
+      throw "ngrok is not installed. Run: winget install Ngrok.Ngrok"
+    }
+    $cleanDomain = $NgrokDomain.Trim() -replace '^https?://', '' -replace '/.*$', ''
+    Write-Host ""
+    Write-Host "Opening permanent ngrok Tunnel -> https://$cleanDomain -> http://localhost:$Port" -ForegroundColor Green
+    Write-Host "Press Ctrl+C to stop both the tunnel and the PC relay." -ForegroundColor DarkGray
+    Write-Host ""
+    & $ngrokExe http "--domain=$cleanDomain" $Port
+  } elseif ($cfExe) {
     Write-Host ""
     Write-Host "Opening Cloudflare Tunnel -> http://localhost:$Port" -ForegroundColor Green
     Write-Host "Copy the https://*.trycloudflare.com URL below into Render -> Environment -> YT_UPSTREAM_URL" -ForegroundColor Yellow
     Write-Host "Press Ctrl+C to stop both the tunnel and the PC relay." -ForegroundColor DarkGray
     Write-Host ""
     & $cfExe tunnel --url "http://localhost:$Port"
-  } elseif (Get-Command ngrok -ErrorAction SilentlyContinue) {
+  } elseif ($ngrokExe) {
     Write-Host ""
     Write-Host "Opening ngrok Tunnel -> http://localhost:$Port" -ForegroundColor Green
     Write-Host "Copy the https://*.ngrok-free.app URL into Render -> Environment -> YT_UPSTREAM_URL" -ForegroundColor Yellow
     Write-Host ""
-    & ngrok http $Port
+    & $ngrokExe http $Port
   } else {
     Write-Host ""
     Write-Host "Vienna PC Relay is running locally at http://localhost:$Port" -ForegroundColor Green
-    Write-Host "To expose it to Render with zero port-forwarding, install Cloudflare Tunnel:" -ForegroundColor Yellow
+    Write-Host "To expose it to Render with a permanent URL, install ngrok:" -ForegroundColor Yellow
+    Write-Host "  winget install Ngrok.Ngrok" -ForegroundColor White
+    Write-Host "Or install Cloudflare Tunnel:" -ForegroundColor Yellow
     Write-Host "  winget install Cloudflare.cloudflared" -ForegroundColor White
-    Write-Host "Then re-run this script, or run: cloudflared tunnel --url http://localhost:$Port" -ForegroundColor Yellow
     Write-Host ""
     Wait-Process -Id $relayProc.Id
   }
